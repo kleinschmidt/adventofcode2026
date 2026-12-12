@@ -1,4 +1,5 @@
 // import gleam/io
+import gleam/result
 import gleam/http/request.{type Request}
 import gleam/http/response.{type Response}
 import gleam/http
@@ -9,14 +10,23 @@ import gleam/list
 import gleam/string
 import gleam/httpc
 
-import argv
 import envoy
+import filepath
+import simplifile
 
-pub fn main() -> Nil {
-  case argv.load().arguments {
-    
-    _ -> io.print_error("")
-  }
+pub fn save(day: Int, year: Int) -> Result(String, String) {
+  let input_path = simplifile.current_directory()
+  |> result.replace_error("Could not get current directory")
+  |> result.map(fn (pwd) {
+    ["year", int.to_string(year), "day", int.to_string(day), "input.txt"]
+    |> list.fold(pwd, filepath.join)
+  })
+
+  let body = create_day_input_request(day, year)
+  |> httpc.send()
+  |> result.replace_error("Failed to fetch input")
+  |> result.try(process_day_input_response)
+
 }
 
 pub fn create_day_input_request(day: Int, year: Int) -> Request(String) {
@@ -35,15 +45,23 @@ pub fn create_day_input_request(day: Int, year: Int) -> Request(String) {
   }
 }
 
-pub fn process_day_input_response(response: Response(String)) -> Nil {
+pub fn process_day_input_response(response: Response(String)) -> Result(String, String) {
   case response.status {
-    200 -> io.println({
-      response.body
-      |> string.split("\n")
-      |> list.length
-      |> int.to_string
-      |> fn(lines) {"Received input in body: " <> lines <> " lines"}
-    })
-    err -> io.print_error("HTTP Error " <> int.to_string(err) <> ": " <> response.body)
+    200 -> {
+      io.println({
+        response.body
+        |> string.split("\n")
+        |> list.length
+        |> int.to_string
+        |> fn(lines) {"Received input in body: " <> lines <> " lines"}
+      })
+      Ok(response.body)
+    }
+    err -> {
+      let body_err = "HTTP Error " <> int.to_string(err) <> ": " <> response.body
+      io.print_error(body_err)
+      Error(body_err)
+    }
   }
 }
+
