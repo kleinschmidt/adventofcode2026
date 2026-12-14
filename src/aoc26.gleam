@@ -1,65 +1,126 @@
 // import gleam/io
-import gleam/http/request.{type Request}
-import gleam/http/response.{type Response}
-import gleam/http
+// 
+// import gleam/io
+// import gleam/string
+
+import gleam/set
+import gleam/string
 import gleam/int
 import gleam/io
 import gleam/list
 import gleam/result
-import gleam/string
-import gleam/httpc
 
-import envoy
 import argv
+import filepath
+import simplifile.{type FileError}
+
+pub fn main() -> Result(Nil, Nil) {
+  case argv.load().arguments {
+    ["init", day] -> {
+      use day <- result.try(int.parse(day))
+      init(day)
+    }
+    _ -> Error(usage())
+  }
+}
+
+fn usage() -> Nil {
+io.println_error("usage: gleam run [init $day] [-m dayN]")
+}
+
+fn log_fileerror(res: Result(a, FileError)) -> Result(a, Nil) {
+  use err <- result.map_error(res)
+  io.println_error("FileError: " <> simplifile.describe_error(err))
+}
+
+pub fn init(day: Int) -> Result(Nil, Nil) {
+  let day = int.to_string(day)
+
+  use cwd <- result.try(log_fileerror(simplifile.current_directory()))
+  
+  let src_f = cwd
+  |> filepath.join("src")
+  |> filepath.join("day" <> day <> ".gleam")
+
+  // this is a Result...
+  let src_res = src_template
+  |> string.trim
+  |> string.replace("$DAY", day)
+  |> write_if_not_exists(src_f, _)
+
+  let test_f = cwd
+  |> filepath.join("test")
+  |> filepath.join("day" <> day <> "_test.gleam")
+
+  // also a Result
+  let test_res = test_template
+  |> string.trim
+  // not currently used in template but just in case
+  |> string.replace("$DAY", day)
+  |> write_if_not_exists(test_f, _)
+
+  [src_res, test_res]
+  |> result.all
+  |> result.replace(Nil)
+  |> log_fileerror
+}
+
+fn write_if_not_exists(path: String, contents: String) -> Result(Nil, FileError) {
+  simplifile.create_file(path)
+  |> result.map_error(fn (err) {
+    io.println_error("Cannot write " <> path <> ": " <> simplifile.describe_error(err))
+    err
+  })
+  |> result.try(fn (_) {
+    simplifile.write(path, contents)
+  })
+  |> result.map(fn (_) {
+    io.println("Wrote " <> path)
+  })
+}
+
+const src_template = "
+// Day $DAY, 2026
+
+import gleam/io
+import gleam/result
+import gleam/string
+
 import input
 
+pub fn main() -> Result(Nil, Nil) {
+  use input <- result.map(input.get($DAY, 2026))
+
+  part1(input)
+  |> string.append(\"Day $DAY, part 1:\\n\", _)
+  |> io.println
+
+  part2(input)
+  |> string.append(\"Day $DAY, part 2:\\n\", _)
+  |> io.println
+}
+
+pub fn part1(input: String) -> String {
+  todo
+}
+
+pub fn part2(input: String) -> String {
+  todo
+}
+"
+
+const test_template = "
+import gleeunit
+
 pub fn main() -> Nil {
-  case argv.load().arguments {
-    ["input", day] -> {
-      day
-      |> int.parse
-      |> result.map(input.save(_, 2026))
-      |> result.unwrap(Nil)
-    }
-    _ -> io.print_error("usage: gleam run input $day")
-  }
-
-  let req = create_day_input_request(1, 2026)
-  let resp = httpc.send(req)
-
-  case resp {
-    Ok(r) -> process_day_input_response(r)
-    Error(_) -> {
-      io.print_error("Error in httpc.send")
-    }
-  }
+  gleeunit.main()
 }
 
-pub fn create_day_input_request(day: Int, year: Int) -> Request(String) {
-  request.new()
-  |> request.set_method(http.Get)
-  |> request.set_host("adventofcode.com")
-  |> request.set_path({
-    [int.to_string(year), "day", int.to_string(day), "input"]
-    |> string.join("/")
-  })
-  |> fn(req) {
-    case envoy.get("AOC_SESSION_COOKIE") {
-      Ok(session) -> request.set_cookie(req, "session", session)
-      Error(Nil) -> req
-    }
-  }
+pub fn part1_test() -> Nil {
+  todo
 }
 
-pub fn process_day_input_response(response: Response(String)) -> Nil {
-  case response.status {
-    200 -> io.println({
-      response.body
-      |> string.split("\n")
-      |> list.length
-      |> int.to_string
-      |> fn(lines) {"Received input in body: " <> lines <> " lines"}
-    })
-    err -> io.print_error("HTTP Error " <> int.to_string(err) <> ": " <> response.body)
-  }
+pub fn part2_test() -> Nil {
+  todo
 }
+"

@@ -11,41 +11,74 @@ import gleam/string
 import gleam/httpc
 
 import envoy
+import directories
 import filepath
 import simplifile
 
-pub fn save(day: Int, year: Int) -> Result(String, String) {
-  let input_path = simplifile.current_directory()
-  |> result.replace_error("Could not get current directory")
-  |> result.map(fn (pwd) {
-    ["year", int.to_string(year), "day", int.to_string(day), "input.txt"]
-    |> list.fold(pwd, filepath.join)
-  })
+pub fn get(day: Int, year: Int) -> Result(String, Nil) {
+  use cache <- result.try(cache_file(day, year))
+  // Error means cache doesn't exist/not readable, so fetch + save
+  use _ <- result.try_recover(simplifile.read(cache))
+  use fetched <- result.map(fetch(day, year))
+  // save in cache.  if this fails we still want to return the fetched value.
+  let _ = save(fetched, day, year)
+  fetched
+}
 
-  let body = create_day_input_request(day, year)
+fn fetch(day: Int, year: Int) -> Result(String, Nil) {
+  create_day_input_request(day, year)
   |> httpc.send()
-  |> result.replace_error("Failed to fetch input")
+  |> result.replace_error(Nil)
   |> result.try(process_day_input_response)
+}
 
+fn save(body: String, day: Int, year: Int) -> Result(Nil, Nil) {
+  use cache <- result.try(cache_file(day, year))
+  io.print("cache file: " <> cache)
+  use err <- result.map_error(simplifile.write(cache, body))
+  io.print_error("Failed to save cache: " <> simplifile.describe_error(err) <> "\n")
+}
+
+// returns cache root, creating if needed
+fn cache_file(day: Int, year: Int) -> Result(String, Nil) {
+  use cache_root <- result.try(directories.cache_dir())
+
+  let cache_dir = [
+    "aoc", "year", int.to_string(year), "day", int.to_string(day)
+  ]
+  |> list.fold(cache_root, filepath.join)
+
+  try_create_all(cache_dir)
+  |> result.map(filepath.join(_, "input.txt"))
+}
+
+fn try_create_all(dir: String) -> Result(String, Nil) {
+  simplifile.create_directory_all(dir)
+  |> result.replace(dir)
+  |> result.map_error(fn (err) {
+    io.print_error(
+      "Failed to create direcotry " <> dir <> ": "
+        <> simplifile.describe_error(err) <> "\n"
+    )
+  })
 }
 
 pub fn create_day_input_request(day: Int, year: Int) -> Request(String) {
-  request.new()
+  let req = request.new()
   |> request.set_method(http.Get)
   |> request.set_host("adventofcode.com")
   |> request.set_path({
     [int.to_string(year), "day", int.to_string(day), "input"]
     |> string.join("/")
   })
-  |> fn(req) {
-    case envoy.get("AOC_SESSION_COOKIE") {
-      Ok(session) -> request.set_cookie(req, "session", session)
-      Error(Nil) -> req
-    }
+
+  case envoy.get("AOC_SESSION_COOKIE") {
+    Ok(session) -> request.set_cookie(req, "session", session)
+    Error(Nil) -> req
   }
 }
 
-pub fn process_day_input_response(response: Response(String)) -> Result(String, String) {
+pub fn process_day_input_response(response: Response(String)) -> Result(String, Nil) {
   case response.status {
     200 -> {
       io.println({
@@ -59,8 +92,8 @@ pub fn process_day_input_response(response: Response(String)) -> Result(String, 
     }
     err -> {
       let body_err = "HTTP Error " <> int.to_string(err) <> ": " <> response.body
-      io.print_error(body_err)
-      Error(body_err)
+      io.print_error(body_err <> "\n")
+      Error(Nil)
     }
   }
 }
