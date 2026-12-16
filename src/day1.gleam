@@ -1,7 +1,6 @@
 // Day 1, 2026
 
-import gleam/option
-import gleam/dict.{type Dict}
+import gleam/dict
 import gleam/list
 import gleam/int
 import gleam/io
@@ -11,6 +10,7 @@ import gleam/result
 import gleam/string
 
 import input
+import util
 
 pub fn main() -> Result(Nil, Nil) {
   use input <- result.map(input.get(1, 2026))
@@ -38,7 +38,7 @@ fn parse(input: String) -> List(Int) {
 pub fn part1(input: String) -> String {
   input
   |> parse
-  |> count
+  |> util.count
   |> dict.to_list
   |> top_n(pair_compare, 3)
   |> list.map(pair.first)
@@ -63,18 +63,10 @@ fn pair_compare(a: #(Int, Int), b: #(Int, Int)) -> Order {
   int.compare(pair.second(a), pair.second(b))
 }
 
-fn count(values: List(a)) -> Dict(a, Int) {
-  list.fold(values, dict.new(), fn (acc, i) {
-    dict.upsert(acc, i, fn (x) {
-      int.add(option.unwrap(x, 0), 1)
-    })
-  })
-}
-
 pub fn part2(input: String) -> String {
   input
   |> parse
-  |> count
+  |> util.count
   |> dict.to_list
   |> top_n(fn (a, b) {
     order.negate(pair_compare(a, b))

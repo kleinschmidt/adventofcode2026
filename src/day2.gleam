@@ -1,5 +1,6 @@
 // Day 2, 2026
 
+import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
 import gleam/io
@@ -7,15 +8,17 @@ import gleam/result
 import gleam/string
 
 import input
+import util
 
 pub fn main() -> Result(Nil, Nil) {
   use input <- result.try(input.get(2, 2026))
-  use part1_ans <- result.map(part1(input))
+  use part1_ans <- result.try(part1(input))
   io.println("Day 2, part 1:\n" <> part1_ans)
 
-  // part2(input)
-  // |> string.append("Day 2, part 2:\n", _)
-  // |> io.println
+  use part2_ans <- result.try(part2(input))
+  io.println("Day 2, part 2:\n" <> part2_ans)
+
+  Ok(Nil)
 }
 
 type Parsed {
@@ -58,17 +61,42 @@ fn mod1(x: Int, mod: Int) -> Result(Int, Nil) {
   }
 }
 
-pub fn part1(input: String) -> Result(String, Nil) {
-  use parsed <- result.try(parse(input))
-  list.window_by_2(list.prepend(parsed, 0))
-  |> list.map(fn (pair) {
-    mod1(pair.1 - pair.0, 6)
-  })
-  |> result.all
-  |> result.map(int.sum)
-  |> result.map(int.to_string)
+fn dist(from: Int, to: Int) -> Int {
+  // Error comes from modulo 0, we're using fixed 6 here
+  let assert Ok(dist) = mod1(to - from, 6)
+  dist
 }
 
-// pub fn part2(input: String) -> String {
-//   todo
-// }
+pub fn part1(input: String) -> Result(String, Nil) {
+  use parsed <- result.map(parse(input))
+  list.window_by_2(list.prepend(parsed, 0))
+  |> list.map(util.splat(_, dist))
+  |> int.sum
+  |> int.to_string
+}
+
+pub fn part2(input: String) -> Result(String, Nil) {
+  use parsed <- result.try(parse(input))
+// optimization: transitioning to the same color will always be the greedy-optimal choice.
+// so we just need to find the greedy-optimal ordering of the unique colors.
+  let counts = util.count(parsed)
+
+  let start = 0
+  Ok(int.to_string(part2_loop(start, counts, 0)))
+}
+
+fn part2_loop(position: Int, counts: Dict(Int, Int), total: Int) -> Int {
+  let next = counts
+  |> dict.to_list
+  |> list.max(fn(a, b) {
+    int.compare(dist(position, a.0), dist(position, b.0))
+  })
+
+  case next {
+    Error(Nil) -> total
+    Ok(#(next_pos, next_count)) -> {
+      let new_total = total + 6 * {next_count - 1} + dist(position, next_pos)
+      part2_loop(next_pos, dict.delete(counts, next_pos), new_total)
+    }
+  }
+}
