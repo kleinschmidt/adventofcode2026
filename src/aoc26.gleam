@@ -99,26 +99,22 @@ pub fn main() -> Result(Nil, Nil) {
 }
 
 pub fn part1(input: String) -> String {
-  todo
+  \"todo\"
 }
 
 pub fn part2(input: String) -> String {
-  todo
+  \"todo\"
 }
 "
 
 const test_template = "
-import gleeunit
-
-pub fn main() -> Nil {
-  gleeunit.main()
-}
+import day$DAY
 
 pub fn part1_test() -> Nil {
-  todo
+  assert True
 }
 
 pub fn part2_test() -> Nil {
-  todo
+  assert True
 }
 "
