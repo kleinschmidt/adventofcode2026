@@ -12,11 +12,18 @@ import argv
 import filepath
 import simplifile.{type FileError}
 
+import input
+
 pub fn main() -> Result(Nil, Nil) {
   case argv.load().arguments {
     ["init", day] -> {
       use day <- result.try(int.parse(day))
       init(day)
+    }
+    ["input", day] -> {
+      use day_int <- result.try(int.parse(day))
+      use input <- result.map(input.get(day_int, 2026))
+      io.println("Day " <> day <> " input:\n" <> input)
     }
     _ -> Error(usage())
   }
@@ -87,23 +94,23 @@ import gleam/string
 import input
 
 pub fn main() -> Result(Nil, Nil) {
-  use input <- result.map(input.get($DAY, 2026))
+  use input <- result.try(input.get($DAY, 2026))
 
-  part1(input)
-  |> string.append(\"Day $DAY, part 1:\\n\", _)
-  |> io.println
+  use part1_res <- result.try(part1(input))
+  io.println(\"Day 3, part 1: \" <> part1_res)
 
-  part2(input)
-  |> string.append(\"Day $DAY, part 2:\\n\", _)
-  |> io.println
+  use part2_res <- result.try(part2(input))
+  io.println(\"Day 3, part 2: \" <> part2_res)
+
+  Ok(Nil)
 }
 
-pub fn part1(input: String) -> String {
-  \"todo\"
+pub fn part1(input: String) -> Result(String, Nil) {
+  Error(Nil)
 }
 
-pub fn part2(input: String) -> String {
-  \"todo\"
+pub fn part2(input: String) -> Result(String, Nil) {
+  Error(Nil)
 }
 "
 
