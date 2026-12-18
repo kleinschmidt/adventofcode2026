@@ -84,6 +84,23 @@ fn write_if_not_exists(path: String, contents: String) -> Result(Nil, FileError)
   })
 }
 
+pub fn harness(
+  day: Int,
+  part1: fn(String) -> Result(String, Nil),
+  part2: fn(String) -> Result(String, Nil)
+) -> Result(Nil, Nil) {
+  let day_string = "Day " <> int.to_string(day)
+  use input <- result.try(input.get(day, 2026))
+
+  use part1_res <- result.try(part1(input))
+  io.println(day_string <> ", part 1: " <> part1_res)
+
+  use part2_res <- result.try(part2(input))
+  io.println(day_string <> ", part 2: " <> part2_res)
+
+  Ok(Nil)
+}
+
 const src_template = "
 // Day $DAY, 2026
 
@@ -92,17 +109,10 @@ import gleam/result
 import gleam/string
 
 import input
+import aoc26
 
 pub fn main() -> Result(Nil, Nil) {
-  use input <- result.try(input.get($DAY, 2026))
-
-  use part1_res <- result.try(part1(input))
-  io.println(\"Day 3, part 1: \" <> part1_res)
-
-  use part2_res <- result.try(part2(input))
-  io.println(\"Day 3, part 2: \" <> part2_res)
-
-  Ok(Nil)
+  aoc26.harness($DAY, part1, part2)
 }
 
 pub fn part1(input: String) -> Result(String, Nil) {
