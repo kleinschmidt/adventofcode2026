@@ -1,3 +1,4 @@
+import gleam/result
 import gleam/int
 import gleam/dict.{type Dict}
 import gleam/list
@@ -13,4 +14,14 @@ pub fn count(values: List(a)) -> Dict(a, Int) {
 
 pub fn splat(args: #(a, b), f: fn(a, b) -> c) -> c {
   f(args.0, args.1)
+}
+
+pub type Peel(a) {
+  Peel(next: a, rest: List(a))
+}
+
+pub fn peel(stuff: List(a)) -> Result(Peel(a), Nil) {
+  use next <- result.try(list.first(stuff))
+  use rest <- result.try(list.rest(stuff))
+  Ok(Peel(next, rest))
 }

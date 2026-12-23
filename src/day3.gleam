@@ -1,5 +1,6 @@
 // Day 3, 2026
 
+import gleam/pair
 import gleam/order
 import gleam/int
 import gleam/dict.{type Dict}
@@ -152,6 +153,50 @@ fn part1_loop(
   part1_loop(forest, tree, xs, ys, acc)
 }
 
+// squares can be rotated.  now we need to have a notion of an vector edge.
+//
+// candidate edges are in quadrant
+// next.x <= x
+// next.y < y
+//
+// this is selected so that we can pop off trees from the forest as we go
+// (keeping the indices).  the candidates are all earlier in the list of trees
+// since it's sorted in reverse order
+
+fn sub(a: Point, b: Point) -> Point {Point(a.x - b.x, a.y - b.y)}
+fn add(a: Point, b: Point) -> Point {Point(a.x + b.x, a.y + b.y)}
+fn rot(vec: Point) -> Point {Point(vec.y, -vec.x)}
+
+fn is_square(forest: Forest, tree: Point, next: Point) -> Bool {
+  // perpendicular vector to the edge between tree and next
+  let edge = rot(sub(tree, next))
+
+  [tree, next]
+  |> list.map(add(_, edge))
+  |> list.all(has_tree(forest, _))
+}
+
+// return a pair of points where a.x >= b.x and a.y > b.y, or an error.
+fn valid_pair(p: #(Point, Point)) -> Result(#(Point, Point), Nil) {
+  let p = case p.0.x >= p.1.x {
+    True -> p
+    False -> pair.swap(p)
+  }
+  case p.0.y > p.1.y {
+    True -> Ok(p)
+    False -> Error(Nil)
+  }
+}
+
 pub fn part2(input: String) -> Result(String, Nil) {
-  Error(Nil)
+  use parsed <- result.map(parse(input))
+
+  parsed.trees
+  |> list.combination_pairs
+  |> list.count(fn (p) {
+    valid_pair(p)
+    |> result.map(fn(p) {is_square(parsed, p.0, p.1)})
+    |> result.unwrap(False)
+  })
+  |> int.to_string
 }

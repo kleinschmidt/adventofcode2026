@@ -19,5 +19,12 @@ pub fn part1_test() -> Nil {
 }
 
 pub fn part2_test() -> Nil {
-  assert True
+  let input = "
+    #.###
+    .##.#
+    ##.##
+    .#.#.
+    .##.#"
+
+  assert day3.part2(input) == Ok("5")
 }
