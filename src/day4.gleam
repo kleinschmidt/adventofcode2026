@@ -4,7 +4,7 @@
 // import gleam/result
 // import gleam/string
 
-import gleam/dict
+import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
 import gleam/string
@@ -20,12 +20,12 @@ fn parse(input: String) -> List(String) {
   |> string.split("\n")
 }
 
+fn parse_loop(input: String, state: List(Dict(String, Int))) -> List(Dict(String, Int)) {
+  
+}
+
 fn parse_line(line: String) -> Dict(String, Int) {
   line
-  |> string.to_graphemes
-  |> list.fold(from: dict.new(), with: fn(acc, next) {
-    dict.upsert(
-  })
 }
 
 // we need to find the shortest repeating sequence that's compatible with the
