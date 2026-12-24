@@ -4,6 +4,10 @@
 // import gleam/result
 // import gleam/string
 
+import gleam/result
+import gleam/set
+import gleam/bool
+import gleam/option
 import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
@@ -14,18 +18,22 @@ pub fn main() -> Result(Nil, Nil) {
   aoc26.harness(4, part1, part2)
 }
 
-fn parse(input: String) -> List(String) {
+fn parse(input: String) -> List(Dict(String, List(Int))) {
   input
   |> string.trim
   |> string.split("\n")
+  |> list.map(parse_line)
 }
 
-fn parse_loop(input: String, state: List(Dict(String, Int))) -> List(Dict(String, Int)) {
-  
-}
-
-fn parse_line(line: String) -> Dict(String, Int) {
+fn parse_line(line: String) -> Dict(String, List(Int)) {
   line
+  |> string.to_graphemes
+  |> list.index_fold(dict.new(), fn(acc, char, i) {
+    use <- bool.guard(char == "?", acc)
+    dict.upsert(acc, char, fn (is) {
+      list.prepend(option.unwrap(is, list.new()), i)
+    })
+  })
 }
 
 // we need to find the shortest repeating sequence that's compatible with the
@@ -36,11 +44,36 @@ fn parse_line(line: String) -> Dict(String, Int) {
 // partitions are disjoint, modulo n.
 
 pub fn part1(input: String) -> Result(String, Nil) {
-  input
-  |> parse
-  |> list.length
+  parse(input)
+  |> list.map(part1_loop(_, 1))
+  |> list.fold(0, int.add)
   |> int.to_string
-  |> Ok
+  |> Ok()
+}
+
+fn all_disjoint(partitions: List(List(Int)), mod: Int) -> Bool {
+  list.map(partitions, fn (ints) {
+    ints
+    |> list.map(fn (i) {i % mod})
+    |> set.from_list
+  })
+  |> list.fold(Ok(set.new()), fn(acc, ints) {
+    use acc <- result.try(acc)
+    case set.is_disjoint(acc, ints) {
+      True -> Ok(set.union(acc, ints))
+      False -> Error(Nil)
+    }
+  })
+  |> result.is_ok
+}
+
+fn part1_loop(partitions: Dict(String, List(Int)), mod: Int) -> Int {
+  let is_good = partitions
+  |> dict.values
+  |> all_disjoint(mod)
+  
+  use <- bool.guard(is_good, mod)
+  part1_loop(partitions, mod + 1)
 }
 
 pub fn part2(_input: String) -> Result(String, Nil) {
