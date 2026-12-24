@@ -76,6 +76,18 @@ fn part1_loop(partitions: Dict(String, List(Int)), mod: Int) -> Int {
   part1_loop(partitions, mod + 1)
 }
 
-pub fn part2(_input: String) -> Result(String, Nil) {
-  Error(Nil)
+pub fn part2(input: String) -> Result(String, Nil) {
+  let assert Ok(partitions) = input
+  |> string.trim
+  |> string.split("\n")
+  |> string.join("")
+  |> parse
+  |> list.first
+
+  // not the most efficient but gets through it in a second or so.  more
+  // efficient would be to do the disjoint check while parsing one at a time.
+  partitions
+  |> part1_loop(1)
+  |> int.to_string
+  |> Ok
 }
