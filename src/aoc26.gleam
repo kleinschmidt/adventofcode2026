@@ -1,8 +1,3 @@
-// import gleam/io
-// 
-// import gleam/io
-// import gleam/string
-
 import gleam/string
 import gleam/int
 import gleam/io
@@ -30,7 +25,7 @@ pub fn main() -> Result(Nil, Nil) {
 }
 
 fn usage() -> Nil {
-io.println_error("usage: gleam run [init $day] [-m dayN]")
+  io.println_error("usage: gleam run [init $day] [-m dayN]")
 }
 
 fn log_fileerror(res: Result(a, FileError)) -> Result(a, Nil) {
@@ -104,11 +99,6 @@ pub fn harness(
 const src_template = "
 // Day $DAY, 2026
 
-import gleam/io
-import gleam/result
-import gleam/string
-
-import input
 import aoc26
 
 pub fn main() -> Result(Nil, Nil) {
@@ -128,10 +118,10 @@ const test_template = "
 import day$DAY
 
 pub fn part1_test() -> Nil {
-  assert True
+  Nil
 }
 
 pub fn part2_test() -> Nil {
-  assert True
+  Nil
 }
 "
