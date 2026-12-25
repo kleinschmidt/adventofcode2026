@@ -185,6 +185,10 @@ fn traverse(
       |> Node
       |> pair.new(depth + 1)
     })
+    |> list.filter(fn (node_depth) {
+      let #(node, depth) = node_depth
+      !bool.or(stop(node, depth), set.contains(state.visited, node))
+    })
   }
 
   State(
@@ -197,24 +201,17 @@ fn traverse(
 // keep track of how deep we've gone; once we hit 3, don't add more
 
 pub fn part1(input: String) -> Result(String, Nil) {
-  use buttons <- result.try(parse(input))
-  echo buttons
+  use buttons <- result.map(parse(input))
   let state = traverse(
     buttons,
-    fn (_, depth) {depth >= 3},
+    fn (_, depth) {depth > 3},
     State(list.wrap(#(Node(0), 0)), set.new())
   )
-  echo state.visited
-  |> set.to_list
-  |> list.map(fn(node) {node.id})
-  |> list.sort(int.compare)
-
   state.visited
   |> set.to_list
   |> list.map(fn (node) {node.id})
   |> int.sum
   |> int.to_string
-  |> Ok
 }
 
 pub fn part2(input: String) -> Result(String, Nil) {
@@ -225,23 +222,17 @@ pub fn part2(input: String) -> Result(String, Nil) {
     len > 4
   }
 
-  use buttons <- result.try(parse(input))
+  use buttons <- result.map(parse(input))
   let state = traverse(
     buttons,
     part2_stop,
     State(list.wrap(#(Node(0), 0)), set.new())
   )
   
-  let visited = state.visited
+  state.visited
   |> set.to_list
   |> list.filter(fn (node) {!part2_stop(node, 0)})
   |> list.map(fn(node) {node.id})
-  |> list.sort(int.compare)
-
-  echo visited
-
-  visited
   |> int.sum
   |> int.to_string
-  |> Ok
 }
