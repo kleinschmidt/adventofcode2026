@@ -1,9 +1,7 @@
-import day4
-
 pub fn part1_test() -> Nil {
-  assert True
+  Nil
 }
 
 pub fn part2_test() -> Nil {
-  assert True
+  Nil
 }

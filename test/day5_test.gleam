@@ -1,4 +1,4 @@
-import day5.{type Button}
+import day5
 
 pub fn digits_test() -> Nil {
   assert day5.to_digits(1234, 10) == [4, 3, 2, 1]
@@ -42,5 +42,5 @@ pub fn part1_test() -> Nil {
 }
 
 pub fn part2_test() -> Nil {
-  assert True
+  assert day5.part2("[9] [*9] [/2] [1->9] [oct] [bksp]") == Ok("35332647")
 }

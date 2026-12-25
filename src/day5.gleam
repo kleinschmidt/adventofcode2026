@@ -3,7 +3,6 @@
 import util
 import gleam/bool
 import gleam/pair
-import gleam/dict.{type Dict}
 import gleam/set.{type Set}
 import aoc26
 
@@ -11,7 +10,6 @@ import gleam/int
 import gleam/io
 import gleam/list
 import gleam/result
-import gleam/string
 
 import nibble
 import nibble/lexer
