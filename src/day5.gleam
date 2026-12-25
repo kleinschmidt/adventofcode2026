@@ -158,7 +158,11 @@ type State {
   State(frontier: List(#(Node, Int)), visited: Set(Node))
 }
 
-fn traverse(buttons: List(Button), state: State) -> State {
+fn traverse(
+  buttons: List(Button),
+  stop: fn(Node, Int) -> Bool,
+  state: State
+) -> State {
   // make this return the state in the base case
   use next <- util.base(list.first(state.frontier), state)
 
@@ -169,7 +173,7 @@ fn traverse(buttons: List(Button), state: State) -> State {
     // only add more nodes to the frontier when we haven't visited this and
     // we're not too deep.
     use <- bool.guard(
-      bool.or(depth >= 3, set.contains(state.visited, node)),
+      bool.or(stop(node, depth), set.contains(state.visited, node)),
       list.new()
     )
     // don't bother checking here if we have already visited any of these, we'll
@@ -187,7 +191,7 @@ fn traverse(buttons: List(Button), state: State) -> State {
     list.append(rest, nexts),
     set.insert(state.visited, node)
   )
-  |> traverse(buttons, _)
+  |> traverse(buttons, stop, _)
 }
 
 // keep track of how deep we've gone; once we hit 3, don't add more
@@ -195,7 +199,11 @@ fn traverse(buttons: List(Button), state: State) -> State {
 pub fn part1(input: String) -> Result(String, Nil) {
   use buttons <- result.try(parse(input))
   echo buttons
-  let state = traverse(buttons, State(list.wrap(#(Node(0), 0)), set.new()))
+  let state = traverse(
+    buttons,
+    fn (_, depth) {depth >= 3},
+    State(list.wrap(#(Node(0), 0)), set.new())
+  )
   echo state.visited
   |> set.to_list
   |> list.map(fn(node) {node.id})
@@ -209,6 +217,31 @@ pub fn part1(input: String) -> Result(String, Nil) {
   |> Ok
 }
 
-pub fn part2(_input: String) -> Result(String, Nil) {
-  Error(Nil)
+pub fn part2(input: String) -> Result(String, Nil) {
+  let part2_stop = fn (node: Node, _depth: Int) -> Bool {
+    let len = node.id
+    |> to_digits(10)
+    |> list.length
+    len > 4
+  }
+
+  use buttons <- result.try(parse(input))
+  let state = traverse(
+    buttons,
+    part2_stop,
+    State(list.wrap(#(Node(0), 0)), set.new())
+  )
+  
+  let visited = state.visited
+  |> set.to_list
+  |> list.filter(fn (node) {!part2_stop(node, 0)})
+  |> list.map(fn(node) {node.id})
+  |> list.sort(int.compare)
+
+  echo visited
+
+  visited
+  |> int.sum
+  |> int.to_string
+  |> Ok
 }
