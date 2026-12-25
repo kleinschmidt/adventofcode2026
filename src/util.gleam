@@ -25,3 +25,11 @@ pub fn peel(stuff: List(a)) -> Result(Peel(a), Nil) {
   use rest <- result.try(list.rest(stuff))
   Ok(Peel(next, rest))
 }
+
+// use as a `use` to short circuit a base case
+pub fn base(r: Result(a, e), base: b, do: fn(a) -> b) -> b {
+  case r {
+    Ok(a) -> do(a)
+    Error(_) -> base
+  }
+}

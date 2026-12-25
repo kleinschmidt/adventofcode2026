@@ -36,6 +36,9 @@ pub fn part1_test() -> Nil {
   assert day5.op(26, op) == 2
   assert day5.op(2, op) == 0
   assert day5.op(0, op) == 0
+
+  assert day5.part1("[9] [*9] [/2] [1->9] [oct] [bksp]") == Ok("4268")
+
 }
 
 pub fn part2_test() -> Nil {

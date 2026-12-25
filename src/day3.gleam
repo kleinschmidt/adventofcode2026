@@ -10,6 +10,7 @@ import gleam/result
 import gleam/string
 
 import aoc26
+import util
 
 pub fn main() -> Result(Nil, Nil) {
   aoc26.harness(3, part1, part2)  
@@ -96,14 +97,6 @@ pub fn part1(input: String) -> Result(String, Nil) {
   |> Ok
 }
 
-// use as a `use` to short circuit a base case
-fn base(r: Result(a, e), base: b, do: fn(a) -> b) -> b {
-  case r {
-    Ok(a) -> do(a)
-    Error(_) -> base
-  }
-}
-
 fn part1_loop(
   forest: Forest,
   tree: Point,
@@ -117,7 +110,7 @@ fn part1_loop(
   |> result.replace_error(acc)
 
   // instead of result.try, want a fn(Result(nexts, Nil), fn(nexts) -> Int) -> Int
-  use nexts <- base(nexts, acc)
+  use nexts <- util.base(nexts, acc)
   let assert [next_x, next_y] = nexts
 
   // these are guaranteed positive: xs/ys are sorted and we've dropped elements 
