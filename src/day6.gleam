@@ -1,0 +1,251 @@
+// Day 6, 2026
+
+import gleam/string
+import util
+import gleam/bool
+import gleam/order
+import gleam/int
+import gleam/pair
+import gleam/set.{type Set}
+import gleam/list
+import gleam/dict.{type Dict}
+import gleam/io
+import gleam/result
+import gleam/option.{type Option}
+import nibble
+import nibble/lexer
+
+import aoc26
+
+pub fn main() -> Result(Nil, Nil) {
+  aoc26.harness(6, part1, part2)
+}
+
+type Token {
+  Dash
+  Num(Int)
+  Comma
+}
+
+fn parse(input: String) -> Result(List(#(Int, List(Int))), Nil) {
+
+  let lexer = {
+    lexer.simple([
+      lexer.token("-", Dash),
+      lexer.token(",", Comma),
+      lexer.int(Num),
+      lexer.whitespace(Nil) |> lexer.ignore
+    ])
+  }
+
+  let take_number = {
+    use tok <- nibble.take_map("Expected number")
+    case tok {
+      Num(n) -> option.Some(n)
+      _ -> option.None
+    }
+  }
+
+  let parser = {
+    use left <- nibble.do(take_number)
+    use _ <- nibble.do(nibble.token(Dash))
+    use rights <- nibble.do(nibble.sequence(take_number, nibble.token(Comma)))
+
+    nibble.return(#(left, rights))
+  }
+  |> nibble.many
+
+  input
+  |> lexer.run(lexer)
+  |> result.map_error(fn (_) {io.println_error("lexing failed")})
+  |> result.try(fn (tokens) {
+    tokens
+    |> nibble.run(parser)
+    |> result.map_error(fn (_) {io.println_error("parsing failed")})
+  })
+}
+
+type Graph {
+  Graph(nodes: Set(Int), edges: Dict(Int, Set(Int)))
+}
+
+fn insert_edge(g: Graph, edge: #(Int, Int)) -> Graph {
+  let #(from, to) = edge
+  let nodes = g.nodes
+  |> set.insert(from)
+  |> set.insert(to)
+
+  let edges = g.edges
+  |> dict.upsert(from, fn(targets: Option(Set(Int))) {
+    targets
+    |> option.unwrap(set.new())
+    |> set.insert(to)
+  })
+
+  Graph(nodes, edges)
+}
+
+// have a feeling that the direction is meaningful...
+fn symmetrize_edges(g: Graph) -> Graph {
+  g.edges
+  |> dict.to_list
+  |> list.flat_map(fn (edge) {
+    let #(from, tos) = edge
+    tos
+    |> set.to_list
+    |> list.map(pair.new(_, from))
+  })
+  |> list.fold(g, insert_edge)
+}
+
+fn degree(g: Graph, n: Int) -> Result(Int, Nil) {
+  dict.get(g.edges, n)
+  |> result.map(set.size)
+}
+
+// start from a corner.
+//
+// only place new nodes "to the right of" (+x) or "below" (+y) an already placed
+// node.
+//
+// candidates for placement are unplaced nodes reachable from already placed
+// nodes.
+//
+// pick the least ambiguous node to place.
+//
+// okay so totally greedy approach doesn't work here.  or at least the "least
+// ambiguous" heuristic isn't right.
+
+type Point {
+  Point(x: Int, y: Int)
+}
+
+fn add(a: Point, b: Point) -> Point {Point(a.x + b.x, a.y + b.y)}
+fn norm(p: Point) -> Int {p.x + p.y}
+
+type State {
+  State(
+    graph: Graph,
+    placed: Dict(Int, Point),
+    frontier: Dict(Int, Set(Point))
+  )
+}
+
+fn update(state: State, node: Int, location: Point) -> State {
+  let placed = state.placed
+  |> dict.insert(node, location)
+
+  // add the downstream nodes from this one to the frontier.
+  let frontier = state.frontier
+  |> dict.delete(node)
+  |> dict.map_values(fn (_, next) {
+    set.delete(next, location)
+  })
+  |> dict.combine({
+    let assert Ok(nexts) = dict.get(state.graph.edges, node)
+    
+    nexts
+    |> set.filter(fn (next) {
+      !dict.has_key(placed, next)
+    })
+    |> set.to_list
+    |> list.map(fn (next) {
+      #(next,
+        set.from_list([
+          add(location, Point(0, 1)),
+          add(location, Point(1, 0)),
+          // add(location, Point(0, -1)),
+          // add(location, Point(-1, 0)),
+        ])
+      )
+    })
+    |> dict.from_list
+  }, with: set.intersection)
+
+  State(state.graph, placed, frontier)
+}
+
+fn pick_next(state: State) -> Result(#(Int, Point), Nil) {
+  io.println("frontier: " <> string.inspect(state.frontier))
+  use next <- result.try({
+    state.frontier
+    |> dict.to_list
+    |> list.max(fn (a, b) {
+      int.compare(set.size(b.1), set.size(a.1))
+    })
+  })
+
+  io.println("next: " <> string.inspect(next))
+  use location <- result.map({
+    let locations = pair.second(next)
+    locations
+    |> set.to_list
+    |> list.first
+  })
+
+  #(next.0, location)
+}
+
+fn midpoint(state: State) -> Result(Int, Nil) {
+  use max <- result.try({
+    state.placed
+    |> dict.values
+    |> list.max(fn (a, b) {int.compare(norm(a), norm(b))})
+  })
+
+  let mid = Point(max.x / 2, max.y / 2)
+  state.placed
+  |> dict.filter(fn (_, loc) {loc == mid})
+  |> dict.keys
+  |> list.first
+}
+
+fn part1_loop(state: State) -> State {
+  use next <- util.base(pick_next(state), state)
+  let next_state = update(state, next.0, next.1)
+  part1_loop(next_state)
+}
+
+pub fn part1(input: String) -> Result(String, Nil) {
+  use edges <- result.try(parse(input))
+
+  let graph = edges
+  |> list.flat_map(fn (edge) {
+    let #(from, tos) = edge
+    list.map(tos, pair.new(from, _))
+  })
+  |> list.fold(Graph(set.new(), dict.new()), insert_edge)
+  |> symmetrize_edges
+
+  use degrees <- result.try({
+    graph.nodes
+    |> set.to_list
+    |> list.map(fn (node) {
+      use deg <- result.map(degree(graph, node))
+      #(node, deg)
+    })
+    |> result.all
+  })
+
+  use start <- result.try({
+    degrees
+    |> list.max(fn (a, b) {
+      order.reverse(int.compare)(a.1, b.1)
+    })
+    |> result.map(pair.first)
+  })
+
+  let state = State(graph, dict.new(), dict.new())
+  |> update(start, Point(0, 0))
+  |> part1_loop
+
+  echo state.placed
+
+  state
+  |> midpoint
+  |> result.map(int.to_string)
+}
+
+pub fn part2(_input: String) -> Result(String, Nil) {
+  Error(Nil)
+}
