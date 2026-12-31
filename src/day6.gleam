@@ -114,7 +114,9 @@ fn degree(g: Graph, n: Int) -> Result(Int, Nil) {
 // pick the least ambiguous node to place.
 //
 // okay so totally greedy approach doesn't work here.  or at least the "least
-// ambiguous" heuristic isn't right.
+// ambiguous" heuristic isn't right.  I think what's missing is that we need to
+// know that we're not missing a constraint because we don't do "back edges" (up
+// or left).  so we additionally need to know that both the x-1 and y-1 have been placed.  and I think that with that constraint, we don't need to worry about "ambiguity"...
 
 type Point {
   Point(x: Int, y: Int)
@@ -194,6 +196,19 @@ fn update(state: State, node: Int, location: Point) -> State {
   State(state.graph, placed, frontier)
 }
 
+// a node is placeable if two neighbors are placed _or_ one neighbor is placed
+// and either x or y is 0
+
+fn score(state: State, node: #(Int, Set(Point))) -> Int {
+  let #(id, _) = node
+  let assert Ok(neighbors) = dict.get(state.graph.edges, id)
+  let n_placed_neighbors = neighbors
+  |> set.to_list
+  |> list.count(dict.has_key(state.placed, _))
+
+  
+}
+
 fn pick_next(state: State) -> Result(#(Int, Point), Nil) {
   io.println("frontier:\n  " <> frontier_to_string(state))
   use next <- result.try({
@@ -265,6 +280,8 @@ pub fn part1(input: String) -> Result(String, Nil) {
     |> result.map(pair.first)
   })
 
+  io.println("init: " <> pair_to_string(#(start, set.from_list(list.wrap(Point(0, 0))))))
+  
   let state = State(graph, dict.new(), dict.new())
   |> update(start, Point(0, 0))
   |> part1_loop
