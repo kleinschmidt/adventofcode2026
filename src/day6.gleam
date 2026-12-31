@@ -131,11 +131,33 @@ type State {
   )
 }
 
+fn point_to_string(p: Point) -> String {
+  "(" <> int.to_string(p.x) <> ", " <> int.to_string(p.y) <> ")"
+}
+
+fn pair_to_string(p: #(Int, Set(Point))) -> String {
+  let #(id, points) = p
+
+  let points_string = points
+  |> set.to_list
+  |> list.map(point_to_string)
+  |> string.join(", ")
+
+  int.to_string(id) <> " => [" <> points_string <> "]"
+}
+
+fn frontier_to_string(state: State) -> String {
+  state.frontier
+  |> dict.to_list
+  |> list.map(pair_to_string)
+  |> string.join("\n  ")
+}
+
 fn update(state: State, node: Int, location: Point) -> State {
   let placed = state.placed
   |> dict.insert(node, location)
 
-  // add the downstream nodes from this one to the frontier.
+// add the downstream nodes from this one to the frontier.
   let frontier = state.frontier
   |> dict.delete(node)
   |> dict.map_values(fn (_, next) {
@@ -143,7 +165,16 @@ fn update(state: State, node: Int, location: Point) -> State {
   })
   |> dict.combine({
     let assert Ok(nexts) = dict.get(state.graph.edges, node)
-    
+
+    {
+      io.print("connections: ")
+      nexts
+      |> set.to_list
+      |> list.map(int.to_string)
+      |> string.join(", ")
+      |> io.println
+    }
+
     nexts
     |> set.filter(fn (next) {
       !dict.has_key(placed, next)
@@ -152,10 +183,8 @@ fn update(state: State, node: Int, location: Point) -> State {
     |> list.map(fn (next) {
       #(next,
         set.from_list([
-          add(location, Point(0, 1)),
           add(location, Point(1, 0)),
-          // add(location, Point(0, -1)),
-          // add(location, Point(-1, 0)),
+          add(location, Point(0, 1)),
         ])
       )
     })
@@ -166,7 +195,7 @@ fn update(state: State, node: Int, location: Point) -> State {
 }
 
 fn pick_next(state: State) -> Result(#(Int, Point), Nil) {
-  io.println("frontier: " <> string.inspect(state.frontier))
+  io.println("frontier:\n  " <> frontier_to_string(state))
   use next <- result.try({
     state.frontier
     |> dict.to_list
@@ -175,13 +204,14 @@ fn pick_next(state: State) -> Result(#(Int, Point), Nil) {
     })
   })
 
-  io.println("next: " <> string.inspect(next))
   use location <- result.map({
     let locations = pair.second(next)
     locations
     |> set.to_list
     |> list.first
   })
+
+  io.println("next: " <> pair_to_string(next) <> " -> " <> point_to_string(location))
 
   #(next.0, location)
 }
@@ -239,7 +269,7 @@ pub fn part1(input: String) -> Result(String, Nil) {
   |> update(start, Point(0, 0))
   |> part1_loop
 
-  echo state.placed
+  // echo state.placed
 
   state
   |> midpoint

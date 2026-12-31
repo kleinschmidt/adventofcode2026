@@ -34,9 +34,9 @@ fn fetch(day: Int, year: Int) -> Result(String, Nil) {
 
 fn save(body: String, day: Int, year: Int) -> Result(Nil, Nil) {
   use cache <- result.try(cache_file(day, year))
-  io.print("cache file: " <> cache)
+  io.println("cache file: " <> cache)
   use err <- result.map_error(simplifile.write(cache, body))
-  io.print_error("Failed to save cache: " <> simplifile.describe_error(err) <> "\n")
+  io.println_error("Failed to save cache: " <> simplifile.describe_error(err) <> "\n")
 }
 
 // returns cache root, creating if needed
@@ -56,7 +56,7 @@ fn try_create_all(dir: String) -> Result(String, Nil) {
   simplifile.create_directory_all(dir)
   |> result.replace(dir)
   |> result.map_error(fn (err) {
-    io.print_error(
+    io.println_error(
       "Failed to create direcotry " <> dir <> ": "
         <> simplifile.describe_error(err) <> "\n"
     )
@@ -92,7 +92,7 @@ pub fn process_day_input_response(response: Response(String)) -> Result(String, 
     }
     err -> {
       let body_err = "HTTP Error " <> int.to_string(err) <> ": " <> response.body
-      io.print_error(body_err <> "\n")
+      io.println_error(body_err <> "\n")
       Error(Nil)
     }
   }
