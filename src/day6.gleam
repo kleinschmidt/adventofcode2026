@@ -198,6 +198,16 @@ fn update(state: State, node: Int, location: Point) -> State {
 
 // a node is placeable if two neighbors are placed _or_ one neighbor is placed
 // and either x or y is 0
+//
+// 4 edges: 2+ neighbors placed (<=2 un-placed), no neighbors w/ 0s
+// 3 edges: 1+ neighbor placed (<=2 un-placed), one neighbor w/ 0
+// 2 edges: 1+ neighbor placed (<=1 un-placed), two neighbors w/ 0s
+//
+// n_zeros = 4 - n_edges
+// 
+//
+// find the first node + position where there are at most 2 edges that are _not_
+// placed...
 
 fn score(state: State, node: #(Int, Set(Point))) -> Int {
   let #(id, _) = node
@@ -214,6 +224,13 @@ fn pick_next(state: State) -> Result(#(Int, Point), Nil) {
   use next <- result.try({
     state.frontier
     |> dict.to_list
+    |> list.flat_map(fn (p) {
+      let #(id, points) = p
+      points
+      |> set.to_list
+      |> list.map(pair.new(id, _))
+    })
+    |> list.
     |> list.max(fn (a, b) {
       int.compare(set.size(b.1), set.size(a.1))
     })
