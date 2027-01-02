@@ -177,18 +177,22 @@ fn update(state: State, node: Int, location: Point) -> State {
       |> io.println
     }
 
+    let next_locations = case location, set.size(nexts) {
+      Point(0, 0), 2 -> [Point(0, 1), Point(1, 0)]
+      Point(0, _), 2 -> [Point(1, 0)]
+      Point(_, 0), 2 -> [Point(0, 1)]
+      _, _ -> [Point(0, 1), Point(1, 0)]
+    }
+    |> list.map(add(location, _))
+    |> set.from_list
+
     nexts
     |> set.filter(fn (next) {
       !dict.has_key(placed, next)
     })
     |> set.to_list
     |> list.map(fn (next) {
-      #(next,
-        set.from_list([
-          add(location, Point(1, 0)),
-          add(location, Point(0, 1)),
-        ])
-      )
+      #(next, next_locations)
     })
     |> dict.from_list
   }, with: set.intersection)
@@ -204,24 +208,23 @@ fn update(state: State, node: Int, location: Point) -> State {
 // 2 edges: 1+ neighbor placed (<=1 un-placed), two neighbors w/ 0s
 //
 // n_zeros = 4 - n_edges
-// 
 //
-// find the first node + position where there are at most 2 edges that are _not_
-// placed...
-
-fn score(state: State, node: #(Int, Set(Point))) -> Int {
-  let #(id, _) = node
-  let assert Ok(neighbors) = dict.get(state.graph.edges, id)
-  let n_placed_neighbors = neighbors
-  |> set.to_list
-  |> list.count(dict.has_key(state.placed, _))
-
-  
-}
-
+// how about "number of constraints satisfied >= 2"?  the tricky thing is that
+// zeros are only constraints if there's <4 edges...and not _every_ missing edge
+// is going to be a 0 (bottom/right edges).  but we really only care about
+// _incoming_ edges as constraints, since we only ever have outgoing edges
+// generating constraints.  so what we care about is whether the spot above
+// (y-1, x) and to the left (x-1, y) are occupied _or_ (if edges <4) out of
+// bounds.
+//
+// we need also to consider boundary conditions when generating candidates...
+// although maybe we can handle that by considering ambiguity??
+//
+// I can't get away from the feeling that there's something more generic that
+// I'm missing ........
 fn pick_next(state: State) -> Result(#(Int, Point), Nil) {
   io.println("frontier:\n  " <> frontier_to_string(state))
-  use next <- result.try({
+  use next <- result.map({
     state.frontier
     |> dict.to_list
     |> list.flat_map(fn (p) {
@@ -230,22 +233,29 @@ fn pick_next(state: State) -> Result(#(Int, Point), Nil) {
       |> set.to_list
       |> list.map(pair.new(id, _))
     })
-    |> list.
-    |> list.max(fn (a, b) {
-      int.compare(set.size(b.1), set.size(a.1))
+    |> list.find(fn (p) {
+      let #(id, point) = p
+      let assert Ok(neighbors) = dict.get(state.graph.edges, id)
+      let n_placed = neighbors
+      |> set.to_list
+      |> list.count(dict.has_key(state.placed, _))
+
+      // to be a boundary, need _both_ <4 edges _and_ a zero coord (we don't
+      // include other edges)
+      let boundary_count = case point, set.size(neighbors) < 4 {
+        Point(0, _), True -> 1
+        Point(_, 0), True -> 1
+        _, _ -> 0
+      }
+
+      n_placed + boundary_count >= 2
     })
   })
 
-  use location <- result.map({
-    let locations = pair.second(next)
-    locations
-    |> set.to_list
-    |> list.first
-  })
+  let #(id, location) = next
+  io.println("next: " <> int.to_string(id) <> " -> " <> point_to_string(location))
 
-  io.println("next: " <> pair_to_string(next) <> " -> " <> point_to_string(location))
-
-  #(next.0, location)
+  next
 }
 
 fn midpoint(state: State) -> Result(Int, Nil) {
