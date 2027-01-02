@@ -27,7 +27,7 @@ type Token {
   Comma
 }
 
-fn parse(input: String) -> Result(List(#(Int, List(Int))), Nil) {
+fn parse(input: String) -> Result(Graph, Nil) {
 
   let lexer = {
     lexer.simple([
@@ -55,14 +55,24 @@ fn parse(input: String) -> Result(List(#(Int, List(Int))), Nil) {
   }
   |> nibble.many
 
-  input
-  |> lexer.run(lexer)
-  |> result.map_error(fn (_) {io.println_error("lexing failed")})
-  |> result.try(fn (tokens) {
-    tokens
-    |> nibble.run(parser)
-    |> result.map_error(fn (_) {io.println_error("parsing failed")})
+  use edges <- result.map({
+    input
+    |> lexer.run(lexer)
+    |> result.map_error(fn (_) {io.println_error("lexing failed")})
+    |> result.try(fn (tokens) {
+      tokens
+      |> nibble.run(parser)
+      |> result.map_error(fn (_) {io.println_error("parsing failed")})
+    })
   })
+
+  edges
+  |> list.flat_map(fn (edge) {
+    let #(from, tos) = edge
+    list.map(tos, pair.new(from, _))
+  })
+  |> list.fold(Graph(set.new(), dict.new()), insert_edge)
+  |> symmetrize_edges
 }
 
 type Graph {
@@ -168,14 +178,14 @@ fn update(state: State, node: Int, location: Point) -> State {
   |> dict.combine({
     let assert Ok(nexts) = dict.get(state.graph.edges, node)
 
-    {
-      io.print("connections: ")
-      nexts
-      |> set.to_list
-      |> list.map(int.to_string)
-      |> string.join(", ")
-      |> io.println
-    }
+    // {
+    //   io.print("connections: ")
+    //   nexts
+    //   |> set.to_list
+    //   |> list.map(int.to_string)
+    //   |> string.join(", ")
+    //   |> io.println
+    // }
 
     let next_locations = case location, set.size(nexts) {
       Point(0, 0), 2 -> [Point(0, 1), Point(1, 0)]
@@ -223,7 +233,7 @@ fn update(state: State, node: Int, location: Point) -> State {
 // I can't get away from the feeling that there's something more generic that
 // I'm missing ........
 fn pick_next(state: State) -> Result(#(Int, Point), Nil) {
-  io.println("frontier:\n  " <> frontier_to_string(state))
+  // io.println("frontier:\n  " <> frontier_to_string(state))
   use next <- result.map({
     state.frontier
     |> dict.to_list
@@ -253,7 +263,7 @@ fn pick_next(state: State) -> Result(#(Int, Point), Nil) {
   })
 
   let #(id, location) = next
-  io.println("next: " <> int.to_string(id) <> " -> " <> point_to_string(location))
+  // io.println("next: " <> int.to_string(id) <> " -> " <> point_to_string(location))
 
   next
 }
@@ -272,23 +282,9 @@ fn midpoint(state: State) -> Result(Int, Nil) {
   |> list.first
 }
 
-fn part1_loop(state: State) -> State {
-  use next <- util.base(pick_next(state), state)
-  let next_state = update(state, next.0, next.1)
-  part1_loop(next_state)
-}
+// fn graph_init(edges: 
 
-pub fn part1(input: String) -> Result(String, Nil) {
-  use edges <- result.try(parse(input))
-
-  let graph = edges
-  |> list.flat_map(fn (edge) {
-    let #(from, tos) = edge
-    list.map(tos, pair.new(from, _))
-  })
-  |> list.fold(Graph(set.new(), dict.new()), insert_edge)
-  |> symmetrize_edges
-
+fn solve(graph: Graph) -> Result(State, Nil) {
   use degrees <- result.try({
     graph.nodes
     |> set.to_list
@@ -307,13 +303,23 @@ pub fn part1(input: String) -> Result(String, Nil) {
     |> result.map(pair.first)
   })
 
-  io.println("init: " <> pair_to_string(#(start, set.from_list(list.wrap(Point(0, 0))))))
+  // io.println("init: " <> pair_to_string(#(start, set.from_list(list.wrap(Point(0, 0))))))
   
-  let state = State(graph, dict.new(), dict.new())
+  State(graph, dict.new(), dict.new())
   |> update(start, Point(0, 0))
-  |> part1_loop
+  |> solve_loop
+  |> Ok
+}
 
-  // echo state.placed
+fn solve_loop(state: State) -> State {
+  use next <- util.base(pick_next(state), state)
+  let next_state = update(state, next.0, next.1)
+  solve_loop(next_state)
+}
+
+pub fn part1(input: String) -> Result(String, Nil) {
+  use graph <- result.try(parse(input))
+  use state <- result.try(solve(graph))
 
   state
   |> midpoint
