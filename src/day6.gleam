@@ -1,8 +1,6 @@
 // Day 6, 2026
 
-import gleam/string
 import util
-import gleam/bool
 import gleam/order
 import gleam/int
 import gleam/pair
@@ -143,28 +141,6 @@ type State {
   )
 }
 
-fn point_to_string(p: Point) -> String {
-  "(" <> int.to_string(p.x) <> ", " <> int.to_string(p.y) <> ")"
-}
-
-fn pair_to_string(p: #(Int, Set(Point))) -> String {
-  let #(id, points) = p
-
-  let points_string = points
-  |> set.to_list
-  |> list.map(point_to_string)
-  |> string.join(", ")
-
-  int.to_string(id) <> " => [" <> points_string <> "]"
-}
-
-fn frontier_to_string(state: State) -> String {
-  state.frontier
-  |> dict.to_list
-  |> list.map(pair_to_string)
-  |> string.join("\n  ")
-}
-
 fn update(state: State, node: Int, location: Point) -> State {
   let placed = state.placed
   |> dict.insert(node, location)
@@ -177,15 +153,6 @@ fn update(state: State, node: Int, location: Point) -> State {
   })
   |> dict.combine({
     let assert Ok(nexts) = dict.get(state.graph.edges, node)
-
-    // {
-    //   io.print("connections: ")
-    //   nexts
-    //   |> set.to_list
-    //   |> list.map(int.to_string)
-    //   |> string.join(", ")
-    //   |> io.println
-    // }
 
     let next_locations = case location, set.size(nexts) {
       Point(0, 0), 2 -> [Point(0, 1), Point(1, 0)]
@@ -233,7 +200,6 @@ fn update(state: State, node: Int, location: Point) -> State {
 // I can't get away from the feeling that there's something more generic that
 // I'm missing ........
 fn pick_next(state: State) -> Result(#(Int, Point), Nil) {
-  // io.println("frontier:\n  " <> frontier_to_string(state))
   use next <- result.map({
     state.frontier
     |> dict.to_list
@@ -261,10 +227,6 @@ fn pick_next(state: State) -> Result(#(Int, Point), Nil) {
       n_placed + boundary_count >= 2
     })
   })
-
-  let #(id, location) = next
-  // io.println("next: " <> int.to_string(id) <> " -> " <> point_to_string(location))
-
   next
 }
 
@@ -303,8 +265,6 @@ fn solve(graph: Graph) -> Result(State, Nil) {
     |> result.map(pair.first)
   })
 
-  // io.println("init: " <> pair_to_string(#(start, set.from_list(list.wrap(Point(0, 0))))))
-  
   State(graph, dict.new(), dict.new())
   |> update(start, Point(0, 0))
   |> solve_loop
